@@ -5,7 +5,7 @@
 [![GitHub Code Style Action Status](https://img.shields.io/github/actions/workflow/status/bernskiold/laravel-tarpit/fix-php-code-style-issues.yml?branch=main&label=code%20style&style=flat-square)](https://github.com/bernskiold/laravel-tarpit/actions?query=workflow%3A"Fix+PHP+code+style+issues"+branch%3Amain)
 [![Total Downloads](https://img.shields.io/packagist/dt/bernskiold/laravel-tarpit.svg?style=flat-square)](https://packagist.org/packages/bernskiold/laravel-tarpit)
 
-Some AI agents look for weak points in web applications without permission. This package adds traps for them. A trap wastes the time of the agent, and tells you its IP address. The idea comes from [tarpits.ai](https://tarpits.ai).
+Some AI agents look for weak points in web applications without permission. This package adds traps for them. A trap wastes the time of the agent, and tells you its IP address.
 
 ```php
 // routes/web.php
