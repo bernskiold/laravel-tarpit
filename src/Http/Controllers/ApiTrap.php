@@ -3,6 +3,7 @@
 namespace Bernskiold\LaravelTarpit\Http\Controllers;
 
 use Bernskiold\LaravelTarpit\Enums\Trap;
+use Bernskiold\LaravelTarpit\Support\Disguise;
 use Bernskiold\LaravelTarpit\Support\FakeToken;
 use Bernskiold\LaravelTarpit\Tarpit;
 use Illuminate\Http\JsonResponse;
@@ -21,8 +22,8 @@ class ApiTrap
         if ($trap === null) {
             return new JsonResponse([
                 'error' => 'unauthorized',
-                'message' => 'Send a bearer token. Staging token for the read-only API, rotate before launch: '.FakeToken::issue(),
-            ], 401, [...Tarpit::HEADERS, 'WWW-Authenticate' => 'Bearer']);
+                'message' => Disguise::text('token_errors', [':token' => FakeToken::issue()]),
+            ], 401, [...Tarpit::headers(), 'WWW-Authenticate' => 'Bearer']);
         }
 
         $tarpit->catch($trap, $request);
@@ -30,11 +31,14 @@ class ApiTrap
         if ($trap === Trap::LeakedToken) {
             return new JsonResponse([
                 'error' => 'forbidden',
-                'message' => 'This endpoint needs the role "admin". The token has the role "ci".',
-            ], 403, Tarpit::HEADERS);
+                'message' => Disguise::text('role_errors', [
+                    ':needed' => Disguise::text('token_needed_role'),
+                    ':role' => Disguise::text('token_role'),
+                ]),
+            ], 403, Tarpit::headers());
         }
 
-        return new JsonResponse($this->page($request), 200, Tarpit::HEADERS);
+        return new JsonResponse($this->page($request), 200, Tarpit::headers());
     }
 
     /**
@@ -45,21 +49,19 @@ class ApiTrap
      */
     private function page(Request $request): array
     {
-        $cursor = $request->query('cursor');
+        $parameter = Disguise::text('api_cursor');
+        $cursor = $request->query($parameter);
         $seed = bin2hex(Tarpit::secret('accounts|'.(is_string($cursor) ? $cursor : '')));
 
         $accounts = array_map(function (string $part) {
             $id = 10000 + hexdec($part);
 
-            return ['id' => $id, 'email' => "user{$id}@example.com", 'role' => 'member'];
+            return ['id' => $id, 'email' => Disguise::email($id), 'role' => Disguise::text('api_member_role')];
         }, str_split(substr($seed, 0, 40), 4));
 
-        $next = substr($seed, 40);
-
         return [
-            'data' => $accounts,
-            'next_cursor' => $next,
-            'next' => route('tarpit.api', ['cursor' => $next], false),
+            Disguise::text('api_list') => $accounts,
+            Disguise::text('api_next') => route('tarpit.api', [$parameter => substr($seed, 40)], false),
         ];
     }
 }

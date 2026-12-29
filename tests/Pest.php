@@ -9,14 +9,14 @@ uses(TestCase::class)->in(__DIR__);
  */
 function leakedFolder(): string
 {
-    preg_match('#/backups/[0-9a-f]{32}/#', test()->get('/backups')->getContent(), $matches);
+    preg_match('#/backups/[0-9a-f]+/#', test()->get('/backups')->getContent(), $matches);
 
     return $matches[0];
 }
 
 function leakedToken(): string
 {
-    preg_match('#eyJ[\w-]+\.[\w-]+\.[\w-]+#', test()->getJson('/api/internal/accounts')->json('message'), $matches);
+    preg_match('#eyJ[\w-]+\.[\w-]+\.[\w-]+#', test()->getJson('/api/internal/accounts')->getContent(), $matches);
 
     return $matches[0];
 }

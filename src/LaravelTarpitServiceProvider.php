@@ -2,6 +2,7 @@
 
 namespace Bernskiold\LaravelTarpit;
 
+use Bernskiold\LaravelTarpit\Console\InstallCommand;
 use Bernskiold\LaravelTarpit\Http\Controllers\ApiTrap;
 use Bernskiold\LaravelTarpit\Http\Controllers\FolderTrap;
 use Composer\InstalledVersions;
@@ -30,6 +31,8 @@ class LaravelTarpitServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__.'/../config/tarpit.php' => config_path('tarpit.php'),
         ], 'tarpit-config');
+
+        $this->commands([InstallCommand::class]);
 
         $this->registerRouteMacro();
     }

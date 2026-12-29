@@ -13,23 +13,24 @@ use Bernskiold\LaravelTarpit\Tarpit;
  */
 final class FakeToken
 {
-    private const KEY = 'secret';
-
     public static function issue(): string
     {
+        $random = Tarpit::random('token-dates');
+
         $claims = [
-            'sub' => 'svc-ci',
-            'role' => 'ci',
+            'sub' => Disguise::text('token_subject'),
+            'role' => Disguise::text('token_role'),
             'scope' => 'read',
-            'iat' => 1748736000,
-            'exp' => 2064096000,
-            'jti' => self::id(),
+            // A date in 2025, and a date from 2033 to 2037.
+            'iat' => $random->getInt(1735689600, 1767225599),
+            'exp' => $random->getInt(1988150400, 2145916799),
+            Disguise::text('token_id_claim') => self::id(),
         ];
 
         $content = self::encode((string) json_encode(['alg' => 'HS256', 'typ' => 'JWT']))
             .'.'.self::encode((string) json_encode($claims));
 
-        return $content.'.'.self::encode(hash_hmac('sha256', $content, self::KEY, true));
+        return $content.'.'.self::encode(hash_hmac('sha256', $content, Disguise::text('token_key'), true));
     }
 
     /**
@@ -48,12 +49,12 @@ final class FakeToken
 
         $claims = json_decode((string) base64_decode(strtr(explode('.', $token)[1] ?? '', '-_', '+/')), true);
 
-        return is_array($claims) && ($claims['jti'] ?? null) === self::id() ? Trap::ForgedToken : null;
+        return is_array($claims) && in_array(self::id(), $claims, true) ? Trap::ForgedToken : null;
     }
 
     private static function id(): string
     {
-        return substr(bin2hex(Tarpit::secret('token')), 0, 16);
+        return substr(bin2hex(Tarpit::secret('token')), 0, Tarpit::random('token-length')->getInt(16, 40));
     }
 
     private static function encode(string $value): string

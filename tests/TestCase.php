@@ -20,6 +20,7 @@ abstract class TestCase extends Orchestra
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         $app['config']->set('app.name', 'Acme');
         $app['config']->set('cache.default', 'array');
+        $app['config']->set('tarpit.paths', ['folders' => 'backups', 'api' => 'api/internal/accounts']);
         $app['config']->set('tarpit.alerts.mail_to', 'security@example.com, erik@example.com');
     }
 

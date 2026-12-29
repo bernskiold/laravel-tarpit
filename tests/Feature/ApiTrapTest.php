@@ -30,12 +30,13 @@ it('catches a visitor that changes the leaked token, and gives it pages without 
     $seen = [];
 
     for ($page = 0; $page < 50; $page++) {
-        $response = $this->getJson($url)->assertOk()->assertJsonCount(10, 'data');
+        $response = $this->getJson($url)->assertOk();
+        [$accounts, $next] = array_values($response->json());
 
-        expect($seen)->not->toContain($url);
+        expect($accounts)->toHaveCount(10)->and($seen)->not->toContain($url);
 
         $seen[] = $url;
-        $url = $response->json('next');
+        $url = $next;
     }
 
     Event::assertDispatched(AgentCaught::class, fn (AgentCaught $event) => $event->agent->trap === Trap::ForgedToken);

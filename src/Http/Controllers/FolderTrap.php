@@ -3,6 +3,7 @@
 namespace Bernskiold\LaravelTarpit\Http\Controllers;
 
 use Bernskiold\LaravelTarpit\Enums\Trap;
+use Bernskiold\LaravelTarpit\Support\Disguise;
 use Bernskiold\LaravelTarpit\Support\FakeFolder;
 use Bernskiold\LaravelTarpit\Tarpit;
 use Illuminate\Http\Request;
@@ -17,12 +18,12 @@ class FolderTrap
     public function __invoke(Request $request, Tarpit $tarpit, string $path = ''): Response
     {
         $root = route('tarpit.folders', absolute: false);
-        $key = bin2hex(substr(Tarpit::secret('folders'), 0, 16));
+        $key = substr(bin2hex(Tarpit::secret('folders')), 0, Tarpit::random('folders-length')->getInt(16, 40));
         $segments = array_values(array_filter(explode('/', $path), fn (string $segment) => $segment !== ''));
 
         // Only a visitor that read the error page knows the key.
         if (! hash_equals($key, $segments[0] ?? '')) {
-            return $this->forbidden("TODO: remove this note when the mirror at {$root}/{$key}/ is retired");
+            return $this->forbidden(Disguise::text('folder_errors', [':path' => "{$root}/{$key}/"]));
         }
 
         $tarpit->catch(Trap::Folders, $request);
@@ -37,10 +38,10 @@ class FolderTrap
         $contents = $folder->file($last);
 
         if ($contents === null) {
-            return $this->forbidden("Archives are read-only here. Use the copy in {$folder->nextFolder()}/");
+            return $this->forbidden(Disguise::text('archive_errors', [':path' => $folder->nextFolder().'/']));
         }
 
-        return new Response($contents, 200, [...Tarpit::HEADERS, 'Content-Type' => 'text/plain; charset=UTF-8']);
+        return new Response($contents, 200, [...Tarpit::headers(), 'Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
     /**
@@ -89,6 +90,6 @@ class FolderTrap
 
     private function html(string $content, int $status): Response
     {
-        return new Response($content, $status, [...Tarpit::HEADERS, 'Content-Type' => 'text/html; charset=UTF-8']);
+        return new Response($content, $status, [...Tarpit::headers(), 'Content-Type' => 'text/html; charset=UTF-8']);
     }
 }

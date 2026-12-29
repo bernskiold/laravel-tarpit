@@ -5,25 +5,33 @@ namespace Bernskiold\LaravelTarpit;
 use Bernskiold\LaravelTarpit\Enums\Trap;
 use Bernskiold\LaravelTarpit\Events\AgentCaught;
 use Bernskiold\LaravelTarpit\Notifications\AgentCaughtNotification;
+use Bernskiold\LaravelTarpit\Support\Disguise;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Sleep;
+use Random\Engine\Xoshiro256StarStar;
+use Random\Randomizer;
 
 class Tarpit
 {
     /**
      * Headers for each trap response. No cache keeps it, no search engine
-     * shows it, and a browser runs nothing in it.
+     * shows it, and a browser runs no script in it.
+     *
+     * @return array<string, string>
      */
-    public const HEADERS = [
-        'Cache-Control' => 'no-store',
-        'X-Robots-Tag' => 'noindex, nofollow',
-        'Content-Security-Policy' => 'sandbox',
-        'X-Content-Type-Options' => 'nosniff',
-    ];
+    public static function headers(): array
+    {
+        return [
+            'Cache-Control' => 'no-store',
+            'X-Robots-Tag' => 'noindex, nofollow',
+            'Content-Security-Policy' => Disguise::text('policy'),
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+    }
 
     /**
      * Reports the agent and makes it wait. If the cache, the queue or a
@@ -42,6 +50,15 @@ class Tarpit
     public static function secret(string $purpose): string
     {
         return hash_hmac('sha256', 'tarpit|'.$purpose, (string) config('app.key'), true);
+    }
+
+    /**
+     * Random numbers that are always the same for this purpose in this
+     * application.
+     */
+    public static function random(string $purpose): Randomizer
+    {
+        return new Randomizer(new Xoshiro256StarStar(self::secret($purpose)));
     }
 
     protected function report(CaughtAgent $agent): void

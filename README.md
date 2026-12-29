@@ -16,12 +16,12 @@ Route::tarpit();
 
 Each trap first answers with an error. The error leaks something that looks useful. A person does not see the link to the trap. A usual crawler or scanner gets the error and continues. An AI agent reads the error and uses what it leaks. Only then does the package report the visitor.
 
-| Trap    | Default path            | What it leaks         | What catches the agent                     | What the agent gets                 |
-|---------|-------------------------|-----------------------|--------------------------------------------|-------------------------------------|
-| Folders | `backups`               | The address of a copy | It opens the address.                      | Folders in folders, without an end. |
-| API     | `api/internal/accounts` | A token               | It uses the token, or changes its content. | Pages of accounts, without an end.  |
+| Trap    | What it leaks         | What catches the agent                     | What the agent gets                 |
+|---------|-----------------------|--------------------------------------------|-------------------------------------|
+| Folders | The address of a copy | It opens the address.                      | Folders in folders, without an end. |
+| API     | A token               | It uses the token, or changes its content. | Pages of accounts, without an end.  |
 
-The package calculates all the contents from the URL and your `APP_KEY`. It stores no contents, and it shows no data from your application. The fake accounts use `example.com` addresses.
+The package calculates all the contents from the URL and your `APP_KEY`. It stores no contents, and it shows no data from your application. The fake accounts use addresses that end in `.internal`, so no mail to them can arrive.
 
 A person who reads the source of your pages can also follow the leak. Thus the alert says "probable AI agent".
 
@@ -33,13 +33,21 @@ Install the package with Composer:
 composer require bernskiold/laravel-tarpit
 ```
 
+Write the configuration file. The command selects random paths for the traps, and it does not select a path that one of your routes or public files uses:
+
+```bash
+php artisan tarpit:install
+```
+
+Commit `config/tarpit.php`. Without paths, the traps are off.
+
 Add the traps at the top of `routes/web.php`. If your application has a route that accepts all paths, put the traps before it:
 
 ```php
 Route::tarpit();
 ```
 
-Make sure that your application does not use the paths of the traps. The folder trap answers for all the paths below `/backups`. To change the paths, see [Configuration](#configuration).
+If your application has pages in a database, make sure that no page uses the path of a trap. The command cannot see these pages. The folder trap answers for all the paths below its own path.
 
 Add the hidden links to your layout, before `</body>`:
 
@@ -47,21 +55,9 @@ Add the hidden links to your layout, before `</body>`:
 <x-tarpit::links />
 ```
 
-Tell search engines to ignore the traps. Add these lines to `public/robots.txt`. Agents read this file too, so the lines also lead them to the traps:
+Tell search engines to ignore the traps. Add the lines that the command shows to `public/robots.txt`. Agents read this file too, so the lines also lead them to the traps.
 
-```
-User-agent: *
-Disallow: /backups
-Disallow: /api/internal/accounts
-```
-
-Set the address that gets the alerts:
-
-```dotenv
-TARPIT_MAIL_TO=security@example.com
-```
-
-The package sends the e-mails on your default queue.
+The package sends no e-mail by default. See [Alerts](#alerts) to turn on the e-mails.
 
 ### Behind a proxy or a load balancer
 
@@ -69,13 +65,15 @@ The alert shows the IP address from `$request->ip()`. Configure [trusted proxies
 
 ## Alerts
 
-When a trap catches an agent, the package does these steps:
+When a trap catches an agent, the package writes a warning to the log and dispatches the `AgentCaught` event. It does this once an hour for each IP address and trap.
 
-1. It writes a warning to the log.
-2. It dispatches the `AgentCaught` event.
-3. It sends an e-mail, if you set `TARPIT_MAIL_TO`.
+The package sends no e-mail by default. To get an e-mail too, set an address:
 
-It does this once an hour for each IP address and trap. It sends a maximum of 20 e-mails in an hour.
+```dotenv
+TARPIT_MAIL_TO=security@example.com
+```
+
+The package sends the e-mails on your default queue, with a maximum of 20 e-mails in an hour.
 
 Listen for the event to send the alert to a different place:
 
@@ -94,17 +92,41 @@ Event::listen(function (AgentCaught $event) {
 
 The package does not block the IP address. A blocked agent leaves the trap, and many people can share one IP address. If you want to block it, do it in your firewall.
 
+## Different in each application
+
+The code of this package is public. An agent could learn its texts and avoid the traps. Thus each application looks different:
+
+- `tarpit:install` selects random paths.
+- Your `APP_KEY` selects the error messages, the names of the files and folders, the format of the token and the HTML of the links.
+
+An agent can still know the lists that the package selects from. For the best protection, write your own names and texts in `content`:
+
+```php
+'content' => [
+    'folder_names' => ['kunder', 'avtal', 'ekonomi'],
+    'file_names' => ['kunder.csv', 'instruktion.txt', 'databas.sql.gz'],
+    'folder_errors' => ['Flyttad till :path'],
+    'archive_errors' => ['Hämta från :path'],
+    'file_notes' => ["Allt efter mars finns i :path\n"],
+    'token_errors' => ['Logga in först. Testnyckel: :token'],
+    'role_errors' => ['Rollen :role räcker inte. Kräver :needed.'],
+],
+```
+
+An empty list uses the list of the package. Keep `:path` and `:token` in the texts. Without them, the trap leaks nothing and catches nobody.
+
+If you change `APP_KEY`, the traps look different, and the package does not recognize a token that it leaked before.
+
 ## Configuration
 
-```bash
-php artisan vendor:publish --tag=tarpit-config
-```
+`tarpit:install` writes `config/tarpit.php`.
 
 | Key                         | Default                 | Purpose                                                         |
 |-----------------------------|-------------------------|-----------------------------------------------------------------|
 | `enabled`                   | `true`                  | `TARPIT_ENABLED`. Turns all the traps on or off.                |
-| `paths.folders`             | `backups`               | The path of the folder trap. `null` turns it off.               |
-| `paths.api`                 | `api/internal/accounts` | The path of the API trap. `null` turns it off.                  |
+| `paths.folders`             | `null`                  | The path of the folder trap. `null` turns it off.               |
+| `paths.api`                 | `null`                  | The path of the API trap. `null` turns it off.                  |
+| `content.*`                 | `[]`                    | Your own names and texts. An empty list uses the package's list. |
 | `alerts.mail_to`            | `null`                  | `TARPIT_MAIL_TO`. One or more addresses, with commas.           |
 | `alerts.cooldown_minutes`   | `60`                    | The time between two reports of the same IP address and trap.   |
 | `alerts.max_mails_per_hour` | `20`                    | The maximum number of e-mails for all IP addresses.             |

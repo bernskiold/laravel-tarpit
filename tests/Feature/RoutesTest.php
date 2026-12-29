@@ -14,7 +14,7 @@ function useEmptyRouter(): void
 
 it('adds the hidden links', function () {
     expect(Blade::render('<x-tarpit::links />'))
-        ->toContain('<div hidden')
+        ->toMatch('#^<(div|span|p) [^>]*hidden#')
         ->toContain('href="/backups/"')
         ->toContain('href="/api/internal/accounts"');
 });
