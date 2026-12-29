@@ -1,0 +1,52 @@
+name: run-tests
+
+on:
+    push:
+    pull_request:
+    schedule:
+        - cron: "0 0 * * *"
+
+jobs:
+    test:
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+        runs-on: ${{ matrix.os }}
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest]
+                php: [8.6, 8.5, 8.4, 8.3, 8.2]
+                laravel: ["^13.0", "^12.0"]
+                dependency-version: [prefer-stable]
+                exclude:
+                    - php: 8.2
+                      laravel: "^13.0"
+                    # Laravel 12 does not install on PHP 8.6: Pest 4 needs a brianium/paratest
+                    # release for PHPUnit 12, and none of them allows PHP 8.6. Laravel 12's
+                    # ArraySessionHandler also lacks the create_sid() method that PHP 8.6 expects.
+                    - php: 8.6
+                      laravel: "^12.0"
+        name: P${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.dependency-version }} - ${{ matrix.os }}
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, intl, fileinfo
+                  coverage: none
+
+            - name: Setup problem matchers
+              run: |
+                  echo "::add-matcher::${{ runner.tool_cache }}/php.json"
+                  echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
+
+            - name: Install dependencies
+              run: |
+                  composer require "laravel/framework:${{ matrix.laravel }}" --dev --no-interaction --no-update
+                  composer update --${{ matrix.dependency-version }} --prefer-dist --no-interaction --no-progress
+
+            - name: Execute tests
+              run: vendor/bin/pest
